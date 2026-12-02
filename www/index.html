@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Health Alarm</title>
+<style>
+:root{
+  --bg:#EEF3F1; --ink:#12262B; --mute:#5B6F73; --card:#FFFFFF; --line:#D5E0DD;
+  --water:#1F78B4; --med:#B5307A; --meal:#B7791F; --wake:#4C4FB8; --ok:#0F7B5F; --bad:#C0392B;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:22px 20px 8px}
+h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.2px}
+header p{margin:6px 0 0;color:var(--mute);font-size:14px}
+main{padding:8px 16px 120px}
+.alarm{background:var(--card);border-radius:18px;padding:14px 14px 12px;margin:12px 0;
+  border-left:8px solid var(--c);display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.alarm .time{font-size:30px;font-weight:800}
+.alarm .kind{font-size:15px;color:var(--c);font-weight:700}
+.alarm .row{grid-column:1/3;display:flex;gap:8px}
+.alarm .row button{flex:1}
+.empty{text-align:center;color:var(--mute);padding:50px 20px;line-height:1.7}
+button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:#E3ECE9;color:var(--ink);font-weight:700}
+button:active{transform:scale(.98)}
+button.main{background:var(--ink);color:#fff}
+button.danger{background:#F8E1DE;color:var(--bad)}
+.fab{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));
+  padding:17px;font-size:18px;border-radius:16px}
+.switch{width:54px;height:30px;border-radius:15px;background:#C5D2CF;position:relative;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--ok)}
+.switch.on::after{left:27px}
+.sheet{position:fixed;inset:0;background:rgba(10,25,28,.55);display:none;align-items:flex-end;z-index:20}
+.sheet.open{display:flex}
+.sheet .box{background:var(--bg);width:100%;border-radius:24px 24px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.types button{padding:16px 8px;font-size:16px;background:#fff;border:3px solid transparent}
+.types button.sel{border-color:var(--c);color:var(--c)}
+input[type=time]{font:inherit;font-size:34px;font-weight:800;width:100%;padding:12px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink)}
+#ring{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;background:var(--c,#12262B);color:#fff;
+  padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+#ring.open{display:flex}
+#ring h2{margin:0;font-size:30px}
+#ring .sub{opacity:.9;margin:6px 0 14px;font-size:16px;line-height:1.5}
+.stage{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+.cam{position:relative;flex:1;min-height:0;background:#000;border-radius:20px;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover}
+.cam .flip{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.55);color:#fff;padding:8px 12px}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.28);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s linear}
+.big{font-size:84px;font-weight:800;text-align:center;margin:auto 0}
+.steps{display:flex;gap:6px;margin-bottom:10px}
+.steps span{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.3)}
+.steps span.done{background:#fff}
+#ring button.go{background:#fff;color:var(--ink);padding:16px;font-size:18px}
+#ring button.go:disabled{opacity:.45}
+#ring button.skip{background:rgba(255,255,255,.18);color:#fff}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;z-index:99;display:none;max-width:88%;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>স্বাস্থ্য অ্যালার্ম</h1>
+  <p>পানি, ওষুধ, খাবার আর ঘুম থেকে ওঠার অ্যালার্ম। কাজ না করলে থামবে না।</p>
+</header>
+<main id="list"></main>
+<button class="main fab" id="addBtn">+ নতুন অ্যালার্ম</button>
+
+<div class="sheet" id="sheet">
+  <div class="box">
+    <h2 style="margin:0 0 4px">নতুন অ্যালার্ম</h2>
+    <div class="types" id="types"></div>
+    <input type="time" id="timeIn" value="08:00">
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button style="flex:1" id="cancelAdd">বাতিল</button>
+      <button class="main" style="flex:2" id="saveAdd">সেভ করুন</button>
+    </div>
+  </div>
+</div>
+
+<div id="ring">
+  <h2 id="rTitle"></h2>
+  <div class="sub" id="rSub"></div>
+  <div class="steps" id="rSteps"></div>
+  <div class="stage" id="rStage"></div>
+  <button class="skip" id="skipBtn" style="margin-top:10px"></button>
+</div>
+<div id="toast"></div>
+
+<script>
+const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+const TYPES = {
+  water:{name:'পানি খাওয়া',icon:'💧',color:'#1F78B4',steps:[
+    {k:'cam',t:'ভরা পানির গ্লাস ক্যামেরার সামনে দেখান'},
+    {k:'cam',t:'পানি খাচ্ছেন, ক্যামেরায় দেখান'}]},
+  medicine:{name:'ওষুধ খাওয়া',icon:'💊',color:'#B5307A',steps:[
+    {k:'cam',t:'ওষুধ ক্যামেরার সামনে দেখান'},
+    {k:'cam',t:'ভরা পানির গ্লাস দেখান'},
+    {k:'cam',t:'ওষুধ আর পানি খাচ্ছেন, ক্যামেরায় দেখান'}]},
+  meal:{name:'খাবার খাওয়া',icon:'🍛',color:'#B7791F',steps:[
+    {k:'cam',t:'খাবারসহ প্লেট ক্যামেরার সামনে দেখান'},
+    {k:'cam',t:'এক গ্লাস পানি দেখান'}]},
+  wake:{name:'ঘুম থেকে ওঠা',icon:'⏰',color:'#4C4FB8',steps:[
+    {k:'squat',n:5,t:'৫ বার জাম্পিং স্কোয়াট করুন। ফোন হাতে ধরে রাখুন।'}]}
+};
+const MAX_SKIP = 2, SNOOZE_MIN = 3, CAM_SECONDS = 6;
+
+let alarms = JSON.parse(localStorage.getItem('alarms') || '[]');
+const save = () => localStorage.setItem('alarms', JSON.stringify(alarms));
+const $ = id => document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200);}
+function fmt(h,m){return new Date(2000,0,1,h,m).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'});}
+
+/* ---------- Notifications ---------- */
+async function initNotif(){
+  if(!LN) return;
+  try{ await LN.requestPermissions(); }catch(e){}
+  try{
+    const s = await LN.checkExactNotificationSetting();
+    if(s.exact_alarm !== 'granted') await LN.requestExactNotificationSetting();
+  }catch(e){}
+  try{ await LN.createChannel({id:'alarm',name:'Alarms',importance:5,visibility:1,vibration:true,lights:true}); }catch(e){}
+  LN.addListener('localNotificationReceived', n => openFromNotif(n));
+  LN.addListener('localNotificationActionPerformed', a => openFromNotif(a.notification));
+  for(const a of alarms) await scheduleAlarm(a);
+}
+function openFromNotif(n){
+  const ex = (n && n.extra) || {};
+  if(ex.alarmId==null) return;
+  const a = alarms.find(x=>x.id===ex.alarmId);
+  if(a) startRing(a, !!ex.snooze);
+}
+async function cancelAlarm(a){
+  if(!LN) return;
+  try{ await LN.cancel({notifications:[{id:a.id},{id:a.id+100000}]}); }catch(e){}
+}
+async function scheduleAlarm(a){
+  if(!LN) return;
+  await cancelAlarm(a);
+  if(!a.on) return;
+  try{
+    await LN.schedule({notifications:[{
+      id:a.id, title:TYPES[a.type].icon+' '+TYPES[a.type].name,
+      body:'অ্যালার্ম বন্ধ করতে অ্যাপ খুলুন', channelId:'alarm',
+      schedule:{on:{hour:a.hour,minute:a.minute},allowWhileIdle:true},
+      extra:{alarmId:a.id}
+    }]});
+  }catch(e){ toast('অ্যালার্ম সেট করা যায়নি: '+e.message); }
+}
+async function scheduleSnooze(a){
+  if(!LN) return;
+  try{
+    await LN.schedule({notifications:[{
+      id:a.id+100000, title:TYPES[a.type].icon+' '+TYPES[a.type].name+' (আবার)',
+      body:'স্কিপ করা অ্যালার্ম আবার বাজছে', channelId:'alarm',
+      schedule:{at:new Date(Date.now()+SNOOZE_MIN*60000),allowWhileIdle:true},
+      extra:{alarmId:a.id,snooze:true}
+    }]});
+  }catch(e){}
+}
+
+/* ---------- List UI ---------- */
+function render(){
+  const el=$('list');
+  if(!alarms.length){el.innerHTML='<div class="empty">কোনো অ্যালার্ম নেই।<br>নিচের বাটনে চেপে প্রথম অ্যালার্ম যোগ করুন।</div>';return;}
+  el.innerHTML='';
+  [...alarms].sort((a,b)=>a.hour*60+a.minute-(b.hour*60+b.minute)).forEach(a=>{
+    const T=TYPES[a.type], d=document.createElement('div');
+    d.className='alarm'; d.style.setProperty('--c',T.color);
+    d.innerHTML=`<div><div class="time">${fmt(a.hour,a.minute)}</div><div class="kind">${T.icon} ${T.name}</div></div>
+      <button class="switch ${a.on?'on':''}" data-t="${a.id}" aria-label="চালু বা বন্ধ"></button>
+      <div class="row"><button data-test="${a.id}">টেস্ট করুন</button><button class="danger" data-del="${a.id}">মুছুন</button></div>`;
+    el.appendChild(d);
+  });
+}
+$('list').addEventListener('click', async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.t){const a=alarms.find(x=>x.id==b.dataset.t);a.on=!a.on;save();render();await scheduleAlarm(a);}
+  if(b.dataset.del){const a=alarms.find(x=>x.id==b.dataset.del);await cancelAlarm(a);alarms=alarms.filter(x=>x!==a);save();render();}
+  if(b.dataset.test){startRing(alarms.find(x=>x.id==b.dataset.test),false,true);}
+});
+
+let selType='water';
+function buildTypes(){
+  $('types').innerHTML='';
+  Object.entries(TYPES).forEach(([k,T])=>{
+    const b=document.createElement('button');
+    b.style.setProperty('--c',T.color); b.className=k===selType?'sel':'';
+    b.textContent=T.icon+' '+T.name;
+    b.onclick=()=>{selType=k;buildTypes();};
+    $('types').appendChild(b);
+  });
+}
+$('addBtn').onclick=()=>{buildTypes();$('sheet').classList.add('open');};
+$('cancelAdd').onclick=()=>$('sheet').classList.remove('open');
+$('saveAdd').onclick=async()=>{
+  const [h,m]=($('timeIn').value||'08:00').split(':').map(Number);
+  const id=(parseInt(localStorage.getItem('nid')||'0')+1); localStorage.setItem('nid',id);
+  const a={id,type:selType,hour:h,minute:m,on:true};
+  alarms.push(a);save();render();$('sheet').classList.remove('open');
+  await scheduleAlarm(a);toast('অ্যালার্ম সেট হয়েছে');
+};
+
+/* ---------- Alarm sound (volume keeps rising) ---------- */
+let ac=null, gain=null, osc=null, beepTimer=null, rampStart=0;
+function startSound(){
+  stopSound();
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+    gain=ac.createGain(); gain.gain.value=0;
+    osc=ac.createOscillator(); osc.type='square'; osc.frequency.value=880;
+    osc.connect(gain); gain.connect(ac.destination); osc.start();
+    rampStart=Date.now(); let on=false;
+    beepTimer=setInterval(()=>{
+      on=!on;
+      const v=Math.min(1,0.08+(Date.now()-rampStart)/90000);
+      gain.gain.setTargetAtTime(on?v:0,ac.currentTime,0.01);
+      if(on&&navigator.vibrate) navigator.vibrate(300);
+    },400);
+  }catch(e){}
+}
+function stopSound(){
+  clearInterval(beepTimer); beepTimer=null;
+  try{osc&&osc.stop();}catch(e){}
+  try{ac&&ac.close();}catch(e){}
+  ac=gain=osc=null; if(navigator.vibrate) navigator.vibrate(0);
+}
+
+/* ---------- Ring screen ---------- */
+let R=null, stream=null, camTimer=null, motionH=null, wake=null, facing='user';
+const skipsKey=id=>'skips_'+id;
+
+async function startRing(a, snoozed, isTest){
+  if(R && R.a.id===a.id) return;
+  if(R) endRing();
+  let skips = parseInt(localStorage.getItem(skipsKey(a.id))||'0');
+  if(!snoozed && !isTest){skips=0;localStorage.setItem(skipsKey(a.id),0);}
+  if(isTest) skips=0;
+  R={a,step:0,skips,test:!!isTest};
+  const T=TYPES[a.type];
+  $('ring').style.setProperty('--c',T.color);
+  $('rTitle').textContent=T.icon+' '+T.name;
+  $('ring').classList.add('open');
+  try{wake=await navigator.wakeLock.request('screen');}catch(e){}
+  startSound(); renderSkip(); renderStep();
+}
+function renderSkip(){
+  const left=MAX_SKIP-R.skips, b=$('skipBtn');
+  b.style.display=left>0?'block':'none';
+  b.textContent='স্কিপ ('+left.toLocaleString('bn-BD')+' বার বাকি, '+SNOOZE_MIN.toLocaleString('bn-BD')+' মিনিট পরে আবার বাজবে)';
+}
+$('skipBtn').onclick=async()=>{
+  if(!R||R.skips>=MAX_SKIP) return;
+  const a=R.a, test=R.test;
+  if(!test){localStorage.setItem(skipsKey(a.id),R.skips+1);await scheduleSnooze(a);}
+  endRing(); toast(test?'টেস্ট স্কিপ হয়েছে':SNOOZE_MIN.toLocaleString('bn-BD')+' মিনিট পরে আবার বাজবে');
+};
+function renderStep(){
+  const T=TYPES[R.a.type], st=T.steps[R.step];
+  $('rSteps').innerHTML=T.steps.map((_,i)=>`<span class="${i<R.step?'done':''}"></span>`).join('');
+  $('rSub').textContent=st.t;
+  stopCam(); stopMotion();
+  if(st.k==='cam') camStep(); else squatStep(st.n);
+}
+function nextStep(){
+  const T=TYPES[R.a.type];
+  R.step++;
+  if(R.step>=T.steps.length){ finish(); } else renderStep();
+}
+async function finish(){
+  const a=R.a, test=R.test;
+  stopCam(); stopMotion(); stopSound();
+  if(!test){localStorage.setItem(skipsKey(a.id),0);
+    if(LN){try{await LN.cancel({notifications:[{id:a.id+100000}]});}catch(e){}}}
+  $('rSteps').innerHTML=''; $('rSub').textContent='';
+  $('rStage').innerHTML='<div class="big">✅</div><div class="sub" style="text-align:center;font-size:20px">অ্যালার্ম বন্ধ হয়েছে। ধন্যবাদ!</div><button class="go" id="okBtn">ঠিক আছে</button>';
+  $('skipBtn').style.display='none';
+  $('okBtn').onclick=endRing;
+}
+function endRing(){
+  stopCam(); stopMotion(); stopSound();
+  try{wake&&wake.release();}catch(e){} wake=null;
+  $('ring').classList.remove('open'); $('rStage').innerHTML=''; R=null;
+}
+
+/* camera step: camera must stay on for CAM_SECONDS before the confirm button unlocks */
+async function camStep(){
+  $('rStage').innerHTML=`<div class="cam"><video id="vid" autoplay playsinline muted></video>
+    <button class="flip" id="flip">ক্যামেরা ঘোরান</button></div>
+    <div class="bar"><i id="barI"></i></div>
+    <button class="go" id="goBtn" disabled>ক্যামেরা চালু হচ্ছে...</button>`;
+  $('flip').onclick=()=>{facing=facing==='user'?'environment':'user';camStep();};
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+    $('vid').srcObject=stream;
+    let t=0; $('goBtn').textContent='ধরে রাখুন...';
+    camTimer=setInterval(()=>{
+      t+=0.2; $('barI').style.width=Math.min(100,t/CAM_SECONDS*100)+'%';
+      if(t>=CAM_SECONDS){clearInterval(camTimer);$('goBtn').disabled=false;$('goBtn').textContent='দেখিয়েছি, পরের ধাপ';}
+    },200);
+    $('goBtn').onclick=nextStep;
+  }catch(e){
+    $('goBtn').disabled=false; $('goBtn').textContent='ক্যামেরার অনুমতি দিয়ে আবার চেষ্টা করুন';
+    $('goBtn').onclick=camStep;
+  }
+}
+function stopCam(){
+  clearInterval(camTimer); camTimer=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+}
+
+/* squat step: counts landing spikes from the phone motion sensor */
+function squatStep(n){
+  let count=0,last=0;
+  $('rStage').innerHTML=`<div class="big" id="cnt">0 / ${n.toLocaleString('bn-BD')}</div>
+    <div class="sub" style="text-align:center">লাফ দিন। প্রতিবার নামার ধাক্কায় একটা করে গোনা হবে।</div>`;
+  motionH=e=>{
+    const g=e.accelerationIncludingGravity; if(!g) return;
+    const m=Math.sqrt((g.x||0)**2+(g.y||0)**2+(g.z||0)**2), now=Date.now();
+    if(m>20 && now-last>700){
+      last=now; count++;
+      $('cnt').textContent=count.toLocaleString('bn-BD')+' / '+n.toLocaleString('bn-BD');
+      if(navigator.vibrate) navigator.vibrate(80);
+      if(count>=n){stopMotion();nextStep();}
+    }
+  };
+  window.addEventListener('devicemotion',motionH);
+}
+function stopMotion(){ if(motionH){window.removeEventListener('devicemotion',motionH);motionH=null;} }
+
+/* ---------- start ---------- */
+render(); initNotif();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "appId": "com.tonmoy.healthalarm",
+  "appName": "Health Alarm",
+  "webDir": "www",
+  "android": { "allowMixedContent": true }
+}
